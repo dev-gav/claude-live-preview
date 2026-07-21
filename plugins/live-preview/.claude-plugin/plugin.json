@@ -1,0 +1,11 @@
+{
+  "name": "live-preview",
+  "description": "Mirror Claude's latest response into a live-updating markdown view in your browser or IDE. Control it with /live-preview:live.",
+  "version": "0.1.0",
+  "author": {
+    "name": "gavbarb1",
+    "email": "gavbarb1@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": ["preview", "markdown", "live", "viewer", "browser", "ide"]
+}

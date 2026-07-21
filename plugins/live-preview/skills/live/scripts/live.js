@@ -1,0 +1,169 @@
+'use strict';
+// CLI behind the /live-preview:live command.
+// Usage: node live.js [on|off|browser|ide [editor]|push|status|port <n>|help]
+
+const fs = require('fs');
+const lib = require('./lib');
+
+const HELP = `usage: /live-preview:live <subcommand>
+  on             turn auto mirroring on (every finished response updates the live view)
+  off            turn auto mirroring off and stop the viewer server
+  browser        send the live view to your default browser
+  ide [editor]   send the live view to your IDE (default editor: code)
+  push           send the latest captured response to the live view now
+  status         show configuration and server state
+  port <number>  change the viewer server port (default 7878)`;
+
+function fmtTime(iso) {
+  try {
+    return new Date(iso).toLocaleString();
+  } catch {
+    return iso || 'unknown';
+  }
+}
+
+function destinationLabel(cfg) {
+  return cfg.destination === 'ide' ? `ide (${cfg.editor})` : `browser (${lib.viewerUrl(cfg.port)})`;
+}
+
+// Publish the captured response, or a placeholder when nothing is captured yet.
+function publishOrPlaceholder() {
+  const meta = lib.publish();
+  if (!meta) lib.publishPlaceholderIfEmpty();
+  return meta;
+}
+
+// Bring the configured destination up to date and put it in front of the user.
+// The browser is only opened when no viewer tab is connected, to avoid duplicates.
+async function openDestination(cfg, { forceOpen = false } = {}) {
+  if (cfg.destination === 'browser') {
+    const health = await lib.ensureServer(cfg.port);
+    await lib.notifyServer(cfg.port);
+    if (forceOpen || !health.clients) lib.openBrowser(lib.viewerUrl(cfg.port));
+    return `viewer: ${lib.viewerUrl(cfg.port)}`;
+  }
+  lib.openEditor(cfg.editor, lib.FILES.liveMd);
+  return `opened ${lib.FILES.liveMd} in "${cfg.editor}"`;
+}
+
+async function cmdStatus() {
+  const cfg = lib.loadConfig();
+  const health = await lib.serverHealth(cfg.port);
+  const captured = lib.readJson(lib.FILES.capturedMeta, null);
+  const live = lib.readJson(lib.FILES.liveMeta, null);
+  const lines = [
+    'live-preview status',
+    `  auto:         ${cfg.auto ? 'on' : 'off'}`,
+    `  destination:  ${destinationLabel(cfg)}`,
+    `  editor:       ${cfg.editor}`,
+    `  server:       ${
+      health && !health.foreign
+        ? `running (pid ${health.pid}, ${health.clients} viewer${health.clients === 1 ? '' : 's'} connected)`
+        : health && health.foreign
+          ? `port ${cfg.port} is used by another program — run: /live-preview:live port <number>`
+          : 'not running'
+    }`,
+    `  last capture: ${
+      captured ? `${captured.project || 'unknown project'} · ${fmtTime(captured.capturedAt)}` : 'none yet'
+    }`,
+    `  live view:    ${
+      live && !live.placeholder
+        ? `${live.project || 'unknown project'} · published ${fmtTime(live.publishedAt)}`
+        : 'nothing published yet'
+    }`,
+    `  state dir:    ${lib.STATE_DIR}`,
+  ];
+  return lines.join('\n');
+}
+
+async function main() {
+  const cmd = (process.argv[2] || 'status').toLowerCase();
+  const arg = process.argv[3];
+  const cfg = lib.loadConfig();
+
+  switch (cmd) {
+    case 'on': {
+      cfg.auto = true;
+      lib.saveConfig(cfg);
+      publishOrPlaceholder();
+      const where = await openDestination(cfg);
+      return `auto mirroring: on → ${destinationLabel(cfg)}\n${where}`;
+    }
+
+    case 'off': {
+      cfg.auto = false;
+      lib.saveConfig(cfg);
+      const stopped = await lib.shutdownServer(cfg.port);
+      return `auto mirroring: off${stopped ? ' (viewer server stopped)' : ''}`;
+    }
+
+    case 'browser': {
+      cfg.destination = 'browser';
+      lib.saveConfig(cfg);
+      publishOrPlaceholder();
+      const where = await openDestination(cfg);
+      return `destination: browser\n${where}\nauto mirroring is ${cfg.auto ? 'on' : 'off — turn it on with /live-preview:live on'}`;
+    }
+
+    case 'ide': {
+      if (arg) {
+        if (!lib.EDITOR_NAME_RE.test(arg)) {
+          return `error: "${arg}" is not a valid editor command name (letters, digits, ".", "_", "-" only)`;
+        }
+        cfg.editor = arg;
+      }
+      cfg.destination = 'ide';
+      lib.saveConfig(cfg);
+      publishOrPlaceholder();
+      // Browser viewer is no longer the destination; shut its server down quietly.
+      await lib.shutdownServer(cfg.port);
+      const where = await openDestination(cfg);
+      return `destination: ide (${cfg.editor})\n${where}\nTip: press Ctrl+Shift+V (Cmd+Shift+V on Mac) in VS Code for the rendered markdown preview.\nauto mirroring is ${cfg.auto ? 'on' : 'off — turn it on with /live-preview:live on'}`;
+    }
+
+    case 'push': {
+      const meta = lib.publish();
+      if (!meta) {
+        return 'nothing to push yet — finish any Claude Code response first (the Stop hook captures it), then run push again';
+      }
+      const where = await openDestination(cfg);
+      return `pushed latest response (${meta.project || 'unknown project'} · captured ${fmtTime(meta.capturedAt)})\n${where}`;
+    }
+
+    case 'port': {
+      const port = Number(arg);
+      if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        return 'error: port must be an integer between 1024 and 65535';
+      }
+      const wasRunning = !!(await lib.serverHealth(cfg.port).then((h) => h && !h.foreign));
+      await lib.shutdownServer(cfg.port);
+      cfg.port = port;
+      lib.saveConfig(cfg);
+      if (wasRunning && cfg.destination === 'browser') {
+        await lib.ensureServer(cfg.port);
+        await lib.notifyServer(cfg.port);
+        return `port changed to ${port}; viewer restarted at ${lib.viewerUrl(port)} (reload any open viewer tabs)`;
+      }
+      return `port changed to ${port}`;
+    }
+
+    case 'status':
+      return cmdStatus();
+
+    case 'help':
+      return HELP;
+
+    default:
+      return `unknown subcommand: "${cmd}"\n\n${HELP}\n\n${await cmdStatus()}`;
+  }
+}
+
+main()
+  .then((out) => {
+    console.log(out);
+    process.exit(0);
+  })
+  .catch((e) => {
+    console.log(`error: ${(e && e.message) || e}`);
+    process.exit(0);
+  });

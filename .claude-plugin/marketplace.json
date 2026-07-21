@@ -1,0 +1,20 @@
+{
+  "name": "gavbarb1-plugins",
+  "owner": {
+    "name": "gavbarb1",
+    "email": "gavbarb1@gmail.com"
+  },
+  "description": "Personal Claude Code plugin marketplace",
+  "plugins": [
+    {
+      "name": "live-preview",
+      "source": "./plugins/live-preview",
+      "description": "Mirror Claude's latest response into a live-updating markdown view in your browser or IDE",
+      "version": "0.1.0",
+      "author": { "name": "gavbarb1" },
+      "license": "MIT",
+      "category": "productivity",
+      "keywords": ["preview", "markdown", "live", "viewer"]
+    }
+  ]
+}
