@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>live-preview</title>
-<!-- Favicon: the Markdown mark (public domain) as an inline SVG — no external fetches. -->
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 208 128'%3E%3Crect x='8' y='8' width='192' height='112' rx='16' fill='none' stroke='%234493f8' stroke-width='14'/%3E%3Cpath fill='%234493f8' d='M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zm125 0l-30-33h20V30h20v35h20z'/%3E%3C/svg%3E">
+<!-- Favicon: the Markdown mark's M + down arrow (public domain) as an inline SVG — no external fetches. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='24 24 167 80'%3E%3Cpath fill='%23D97757' d='M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zm125 0l-30-33h20V30h20v35h20z'/%3E%3C/svg%3E">
 <script>
   // Apply a saved theme choice before first paint so the page doesn't flash.
   try {
@@ -48,12 +48,12 @@
   #dot.ok { background: var(--ok); }
   header .name { font-weight: 600; color: var(--fg); }
   header .meta { margin-left: auto; text-align: right; }
-  #theme {
+  #theme, #copy {
     flex: none; cursor: pointer; background: none; color: var(--muted);
     border: 1px solid var(--border); border-radius: 999px;
     font: inherit; font-size: .8rem; padding: .1rem .65rem;
   }
-  #theme:hover { color: var(--fg); border-color: var(--muted); }
+  #theme:hover, #copy:hover { color: var(--fg); border-color: var(--muted); }
   main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
 
   main h1, main h2, main h3 { line-height: 1.3; margin: 1.4em 0 .5em; }
@@ -89,6 +89,7 @@
   <span id="dot" title="connection status"></span>
   <span class="name">live-preview</span>
   <span class="meta" id="meta">connecting…</span>
+  <button id="copy" title="Copy the raw markdown">⧉ copy</button>
   <button id="theme" title="Theme — follows your system by default; click to cycle">◐ auto</button>
 </header>
 <main id="content"><p id="empty">Loading…</p></main>
@@ -123,6 +124,23 @@
     applyTheme();
   });
   applyTheme();
+
+  // Copy the raw markdown source of what's on screen (127.0.0.1 counts as a
+  // secure context, so the async clipboard API is available).
+  var copyBtn = document.getElementById('copy');
+  var copyTimer = null;
+  function flashCopy(msg) {
+    copyBtn.textContent = msg;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(function () { copyBtn.textContent = '⧉ copy'; }, 1500);
+  }
+  copyBtn.addEventListener('click', function () {
+    if (lastMarkdown == null || !navigator.clipboard) return flashCopy('copy failed');
+    navigator.clipboard.writeText(lastMarkdown).then(
+      function () { flashCopy('✓ copied'); },
+      function () { flashCopy('copy failed'); }
+    );
+  });
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
