@@ -1,6 +1,6 @@
 'use strict';
 // CLI behind the /live-preview:live command.
-// Usage: node live.js [push | auto on|off | target browser|ide [editor] | status | port <n> | help]
+// Usage: node live.js [push | auto on|off | target browser|ide [editor] | status | port <n> | history <n> | help]
 // No subcommand means "push".
 
 const fs = require('fs');
@@ -13,7 +13,8 @@ const HELP = `usage: /live-preview:live [subcommand]
   target browser        use the browser viewer
   target ide [editor]   use an IDE viewer (default editor: code)
   status                show configuration and server state
-  port <number>         change the viewer server port (default 7878)`;
+  port <number>         change the viewer server port (default 7878)
+  history <number>      keep the last N responses browsable in the viewer (default 10)`;
 
 function fmtTime(iso) {
   try {
@@ -64,6 +65,7 @@ async function cmdStatus() {
           ? `port ${cfg.port} is used by another program — run: /live-preview:live port <number>`
           : 'not running'
     }`,
+    `  history:      last ${cfg.history} responses (${lib.listHistory().length} stored)`,
     `  last capture: ${
       captured ? `${captured.project || 'unknown project'} · ${fmtTime(captured.capturedAt)}` : 'none yet'
     }`,
@@ -153,6 +155,23 @@ async function main() {
         return `port changed to ${port}; viewer restarted at ${lib.viewerUrl(port)} (reload any open viewer tabs)`;
       }
       return `port changed to ${port}`;
+    }
+
+    case 'history': {
+      if (arg === undefined) {
+        return `history: keeping the last ${cfg.history} responses — usage: /live-preview:live history <number>`;
+      }
+      const n = Number(arg);
+      if (!Number.isInteger(n) || n < 1 || n > 100) {
+        return 'error: history must be an integer between 1 and 100';
+      }
+      cfg.history = n;
+      lib.saveConfig(cfg);
+      lib.pruneHistory(n);
+      // Refresh any open viewer so its pager reflects the new cap.
+      const health = await lib.serverHealth(cfg.port);
+      if (health && !health.foreign) await lib.notifyServer(cfg.port);
+      return `history: keeping the last ${n} responses`;
     }
 
     case 'status':

@@ -56,6 +56,16 @@
   #theme:hover, #copy:hover { color: var(--fg); border-color: var(--muted); }
   #gh { flex: none; display: flex; color: var(--muted); }
   #gh:hover { color: var(--fg); }
+  #hist { display: flex; align-items: center; gap: .3rem; }
+  #hist[hidden] { display: none; }
+  #hist button {
+    flex: none; cursor: pointer; background: none; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px;
+    font: inherit; font-size: .85rem; line-height: 1.2; padding: 0 .5rem;
+  }
+  #hist button:hover:enabled { color: var(--fg); border-color: var(--muted); }
+  #hist button:disabled { opacity: .35; cursor: default; }
+  #pos { font-variant-numeric: tabular-nums; }
   main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
 
   main h1, main h2, main h3 { line-height: 1.3; margin: 1.4em 0 .5em; }
@@ -90,6 +100,11 @@
 <header>
   <span id="dot" title="connection status"></span>
   <span class="name">live-preview</span>
+  <nav id="hist" hidden>
+    <button id="prev" title="Older response (←)">‹</button>
+    <span id="pos">1/1</span>
+    <button id="next" title="Newer response (→)">›</button>
+  </nav>
   <span class="meta" id="meta">connecting…</span>
   <button id="copy" title="Copy the raw markdown">⧉ copy</button>
   <button id="theme" title="Theme — follows your system by default; click to cycle">◐ auto</button>
@@ -105,8 +120,15 @@
   var contentEl = document.getElementById('content');
   var metaEl = document.getElementById('meta');
   var dotEl = document.getElementById('dot');
+  var histEl = document.getElementById('hist');
+  var posEl = document.getElementById('pos');
+  var prevBtn = document.getElementById('prev');
+  var nextBtn = document.getElementById('next');
   var lastVersion = null;
   var lastMarkdown = null;
+  var entries = [];   // response history, newest first
+  var idx = 0;        // which entry is on screen (0 = newest)
+  var shownId = null;
 
   // Theme toggle: 'auto' follows the OS, 'light'/'dark' pin it. Persisted per browser.
   var THEME_MODES = ['auto', 'light', 'dark'];
@@ -165,35 +187,68 @@
     }
   });
 
-  function render(data) {
-    if (data.version === lastVersion) return;
-    lastVersion = data.version;
-    var changed = data.markdown !== lastMarkdown;
-    lastMarkdown = data.markdown;
-    if (changed) {
-      contentEl.innerHTML = marked.parse(data.markdown);
-      window.scrollTo(0, 0);
+  // Render entries[idx] and sync the header (pager, meta line, title).
+  function renderCurrent(scrollTop) {
+    var e = entries[idx];
+    if (!e) return;
+    if (e.markdown !== lastMarkdown) {
+      contentEl.innerHTML = marked.parse(e.markdown);
+      if (scrollTop) window.scrollTo(0, 0);
     }
-    var m = data.meta || {};
+    lastMarkdown = e.markdown;
+    shownId = e.id;
+    var m = e.meta || {};
     var when = m.publishedAt ? new Date(m.publishedAt).toLocaleTimeString() : '';
     metaEl.textContent = m.placeholder
       ? 'waiting for the first response'
       : (m.project ? m.project + ' · ' : '') + when;
     if (m.project) document.title = m.project + ' · live-preview';
+    histEl.hidden = entries.length < 2;
+    posEl.textContent = (entries.length - idx) + '/' + entries.length;
+    prevBtn.disabled = idx >= entries.length - 1;
+    nextBtn.disabled = idx <= 0;
+  }
+
+  function applyData(data) {
+    if (data.version === lastVersion) return;
+    lastVersion = data.version;
+    var following = idx === 0 || !entries.length;
+    entries = data.entries || [];
+    if (following) {
+      // On the newest response: keep tracking it as new ones arrive.
+      idx = 0;
+      renderCurrent(true);
+    } else {
+      // Reading an older response: stay on it even as its position shifts.
+      var i = entries.findIndex(function (e) { return e.id === shownId; });
+      idx = i >= 0 ? i : Math.min(idx, entries.length - 1);
+      renderCurrent(false);
+    }
   }
 
   function refresh() {
-    fetch('/content', { cache: 'no-store' })
+    fetch('/history', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         dotEl.className = 'ok';
-        render(data);
+        applyData(data);
       })
       .catch(function () {
         dotEl.className = '';
         metaEl.textContent = 'disconnected — viewer server is not running';
       });
   }
+
+  prevBtn.addEventListener('click', function () {
+    if (idx < entries.length - 1) { idx++; renderCurrent(true); }
+  });
+  nextBtn.addEventListener('click', function () {
+    if (idx > 0) { idx--; renderCurrent(true); }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowLeft' && !prevBtn.disabled) prevBtn.click();
+    else if (ev.key === 'ArrowRight' && !nextBtn.disabled) nextBtn.click();
+  });
 
   function connect() {
     var es = new EventSource('/events');

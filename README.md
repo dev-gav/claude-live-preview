@@ -42,12 +42,15 @@ The plugin adds one command, `/live-preview:live` (type `/live` and autocomplete
 | `/live-preview:live target ide [editor]` | Use an IDE viewer (`code` by default; e.g. `target ide cursor`) |
 | `/live-preview:live status` | Show configuration, server state, and last capture |
 | `/live-preview:live port <n>` | Change the viewer server port (default 7878) |
+| `/live-preview:live history <n>` | Keep the last N responses browsable in the viewer (default 10) |
 
 You can also just ask Claude in plain language ("push that to my live preview", "turn off the live view") — the skill is model-invocable.
 
 ### Browser mode
 
 A tiny dependency-free Node server binds to `127.0.0.1:7878` (configurable) and pushes updates to the viewer page over server-sent events. The page renders GitHub-flavored markdown ([marked](https://github.com/markedjs/marked), vendored — no CDN calls), follows your light/dark preference, and shows the source project and publish time in the header. A tab is only opened when no viewer is already connected, so you won't collect duplicates.
+
+The header's `‹ 3/3 ›` pager (also the ←/→ arrow keys) steps back through the last N published responses, so a new response never wipes out the one you were reading — if you're paged back when one arrives, the viewer stays put; when you're on the newest, it follows along. Past responses live in `~/.claude/live-preview/history/` as plain markdown files.
 
 ### IDE mode
 

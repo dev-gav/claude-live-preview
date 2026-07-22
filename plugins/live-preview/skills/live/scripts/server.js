@@ -6,6 +6,7 @@
 //   GET  /                 viewer page
 //   GET  /vendor/marked.js vendored markdown renderer
 //   GET  /content          { version, markdown, meta }
+//   GET  /history          { version, entries: [{ id, markdown, meta }] } newest first
 //   GET  /events           server-sent events; "data: <version>" on every publish
 //   POST /notify           re-read live.md and broadcast to connected viewers
 //   GET  /healthz          { app, pid, port, clients, version }
@@ -69,6 +70,12 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && url === '/content') {
     return sendJson(res, 200, { version, markdown, meta });
+  }
+  if (req.method === 'GET' && url === '/history') {
+    let entries = lib.listHistory();
+    // Nothing published yet (or pre-history state dir): show the live view as the only entry.
+    if (!entries.length) entries = [{ id: 'live', markdown, meta }];
+    return sendJson(res, 200, { version, entries });
   }
   if (req.method === 'GET' && url === '/healthz') {
     return sendJson(res, 200, { app: 'live-preview', pid: process.pid, port: PORT, clients: clients.size, version });

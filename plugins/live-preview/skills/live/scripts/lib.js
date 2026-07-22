@@ -1,10 +1,11 @@
 'use strict';
 // Shared state/config/server helpers for the live-preview plugin.
 // State lives under <claude-config-dir>/live-preview (usually ~/.claude/live-preview):
-//   config.json   user settings (auto, destination, editor, port)
+//   config.json   user settings (auto, destination, editor, port, history)
 //   captured.md   most recent assistant response (always written by the Stop hook)
 //   live.md       the published response the viewer/editor actually shows
 //   *.json        metadata sidecars for the two files above
+//   history/      the last N published responses (<epoch-ms>.md + .json each)
 //   server.json   pid/port of the running viewer server
 //   *.log         hook and server logs
 
@@ -24,6 +25,7 @@ const FILES = {
   capturedMeta: path.join(STATE_DIR, 'captured.json'),
   liveMd: path.join(STATE_DIR, 'live.md'),
   liveMeta: path.join(STATE_DIR, 'live.json'),
+  historyDir: path.join(STATE_DIR, 'history'),
   serverInfo: path.join(STATE_DIR, 'server.json'),
   serverLog: path.join(STATE_DIR, 'server.log'),
   hookLog: path.join(STATE_DIR, 'hook.log'),
@@ -34,6 +36,7 @@ const DEFAULT_CONFIG = {
   destination: 'browser', // 'browser' | 'ide'
   editor: 'code',
   port: 7878,
+  history: 10, // how many published responses to keep browsable
 };
 
 const EDITOR_NAME_RE = /^[A-Za-z0-9_.-]+$/;
@@ -81,6 +84,8 @@ function loadConfig() {
   if (typeof cfg.editor !== 'string' || !EDITOR_NAME_RE.test(cfg.editor)) cfg.editor = DEFAULT_CONFIG.editor;
   cfg.port = Number(cfg.port);
   if (!Number.isInteger(cfg.port) || cfg.port < 1024 || cfg.port > 65535) cfg.port = DEFAULT_CONFIG.port;
+  cfg.history = Number(cfg.history);
+  if (!Number.isInteger(cfg.history) || cfg.history < 1 || cfg.history > 100) cfg.history = DEFAULT_CONFIG.history;
   return cfg;
 }
 
@@ -116,7 +121,61 @@ function publish() {
   meta.publishedAt = new Date().toISOString();
   writeFileAtomic(FILES.liveMd, md);
   writeFileAtomic(FILES.liveMeta, JSON.stringify(meta, null, 2) + '\n');
+  appendHistory(md, meta, loadConfig().history);
   return meta;
+}
+
+// --- response history ---
+// Every publish is also copied into history/<epoch-ms>.md (+ .json sidecar) so
+// the viewer can page back through recent responses. Placeholders never land here.
+
+function appendHistory(markdown, meta, cap) {
+  fs.mkdirSync(FILES.historyDir, { recursive: true });
+  const newest = listHistory()[0];
+  // Re-publishing the same capture (e.g. push twice) refreshes it, not duplicates it.
+  if (newest && newest.meta.capturedAt === meta.capturedAt && newest.markdown === markdown) {
+    writeFileAtomic(path.join(FILES.historyDir, newest.id + '.json'), JSON.stringify(meta, null, 2) + '\n');
+    return;
+  }
+  let id = Date.now();
+  while (fs.existsSync(path.join(FILES.historyDir, id + '.md'))) id++;
+  writeFileAtomic(path.join(FILES.historyDir, id + '.md'), markdown);
+  writeFileAtomic(path.join(FILES.historyDir, id + '.json'), JSON.stringify(meta, null, 2) + '\n');
+  pruneHistory(cap);
+}
+
+// All stored responses, newest first: [{ id, markdown, meta }].
+function listHistory() {
+  let files;
+  try {
+    files = fs.readdirSync(FILES.historyDir);
+  } catch {
+    return [];
+  }
+  return files
+    .filter((f) => /^\d+\.md$/.test(f))
+    .map((f) => f.slice(0, -3))
+    .sort((a, b) => Number(b) - Number(a))
+    .map((id) => {
+      try {
+        return {
+          id,
+          markdown: fs.readFileSync(path.join(FILES.historyDir, id + '.md'), 'utf8'),
+          meta: readJson(path.join(FILES.historyDir, id + '.json'), {}),
+        };
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+}
+
+function pruneHistory(cap) {
+  const keep = Number.isInteger(cap) && cap >= 1 ? cap : DEFAULT_CONFIG.history;
+  for (const e of listHistory().slice(keep)) {
+    try { fs.unlinkSync(path.join(FILES.historyDir, e.id + '.md')); } catch {}
+    try { fs.unlinkSync(path.join(FILES.historyDir, e.id + '.json')); } catch {}
+  }
 }
 
 // Make sure live.md exists so the viewer/editor has something to show before
@@ -291,6 +350,8 @@ module.exports = {
   capture,
   publish,
   publishPlaceholderIfEmpty,
+  listHistory,
+  pruneHistory,
   extractLastAssistantText,
   viewerUrl,
   serverHealth,

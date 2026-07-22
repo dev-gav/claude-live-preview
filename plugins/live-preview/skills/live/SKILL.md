@@ -1,7 +1,7 @@
 ---
 name: live
-description: Control the live-preview response mirror. Use when the user wants to push the latest response to the live view (the default action when run bare), toggle automatic mirroring (auto on/off), switch the live view target between browser and IDE, check live-preview status, or change the viewer port.
-argument-hint: "[push] | auto on|off | target browser|ide [editor] | status | port <number>"
+description: Control the live-preview response mirror. Use when the user wants to push the latest response to the live view (the default action when run bare), toggle automatic mirroring (auto on/off), switch the live view target between browser and IDE, check live-preview status, change the viewer port, or set how many past responses stay browsable (history).
+argument-hint: "[push] | auto on|off | target browser|ide [editor] | status | port <number> | history <number>"
 allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/live.js *), Bash(node "${CLAUDE_SKILL_DIR}/scripts/live.js" *)
 ---
 

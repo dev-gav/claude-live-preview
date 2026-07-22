@@ -10,7 +10,7 @@
       "name": "live-preview",
       "source": "./plugins/live-preview",
       "description": "Mirror Claude's latest response into a live-updating markdown view in your browser or IDE",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "author": { "name": "Gavin Barber" },
       "license": "MIT",
       "category": "productivity",
