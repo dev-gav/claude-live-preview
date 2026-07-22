@@ -56,12 +56,13 @@
   #theme:hover, #copy:hover { color: var(--fg); border-color: var(--muted); }
   #gh { flex: none; display: flex; color: var(--muted); }
   #gh:hover { color: var(--fg); }
-  #hist { display: flex; align-items: center; gap: .3rem; }
+  #hist { display: flex; align-items: center; gap: .35rem; }
   #hist[hidden] { display: none; }
   #hist button {
     flex: none; cursor: pointer; background: none; color: var(--muted);
-    border: 1px solid var(--border); border-radius: 999px;
-    font: inherit; font-size: .85rem; line-height: 1.2; padding: 0 .5rem;
+    border: 1px solid var(--border); border-radius: 50%;
+    width: 1.5rem; height: 1.5rem; padding: 0;
+    display: flex; align-items: center; justify-content: center;
   }
   #hist button:hover:enabled { color: var(--fg); border-color: var(--muted); }
   #hist button:disabled { opacity: .35; cursor: default; }
@@ -101,9 +102,9 @@
   <span id="dot" title="connection status"></span>
   <span class="name">live-preview</span>
   <nav id="hist" hidden>
-    <button id="prev" title="Older response (←)">‹</button>
+    <button id="prev" title="Older response (←)"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
     <span id="pos">1/1</span>
-    <button id="next" title="Newer response (→)">›</button>
+    <button id="next" title="Newer response (→)"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
   </nav>
   <span class="meta" id="meta">connecting…</span>
   <button id="copy" title="Copy the raw markdown">⧉ copy</button>
