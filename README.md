@@ -34,11 +34,12 @@ The plugin adds one command, `/live-preview:live` (type `/live` and autocomplete
 
 | Command | Effect |
 | --- | --- |
-| `/live-preview:live on` | Turn auto mirroring on: every finished response updates the live view |
-| `/live-preview:live off` | Turn auto mirroring off and stop the viewer server |
-| `/live-preview:live browser` | Send the live view to your default browser |
-| `/live-preview:live ide [editor]` | Send the live view to your IDE (`code` by default; e.g. `ide cursor`) |
-| `/live-preview:live push` | Push the latest response to the live view on demand (works even with auto off) |
+| `/live-preview:live` | Immediately push the latest response to the configured viewer (works even with auto off) |
+| `/live-preview:live push` | Same as above — an explicit alias |
+| `/live-preview:live auto on` | Automatically mirror every completed response |
+| `/live-preview:live auto off` | Stop automatic mirroring and the viewer server |
+| `/live-preview:live target browser` | Use the browser viewer |
+| `/live-preview:live target ide [editor]` | Use an IDE viewer (`code` by default; e.g. `target ide cursor`) |
 | `/live-preview:live status` | Show configuration, server state, and last capture |
 | `/live-preview:live port <n>` | Change the viewer server port (default 7878) |
 

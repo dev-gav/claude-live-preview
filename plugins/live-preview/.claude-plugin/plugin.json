@@ -1,7 +1,7 @@
 {
   "name": "live-preview",
   "description": "Mirror Claude's latest response into a live-updating markdown view in your browser or IDE. Control it with /live-preview:live.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Gavin Barber",
     "email": "gavbarb1@gmail.com"

@@ -1,18 +1,19 @@
 'use strict';
 // CLI behind the /live-preview:live command.
-// Usage: node live.js [on|off|browser|ide [editor]|push|status|port <n>|help]
+// Usage: node live.js [push | auto on|off | target browser|ide [editor] | status | port <n> | help]
+// No subcommand means "push".
 
 const fs = require('fs');
 const lib = require('./lib');
 
-const HELP = `usage: /live-preview:live <subcommand>
-  on             turn auto mirroring on (every finished response updates the live view)
-  off            turn auto mirroring off and stop the viewer server
-  browser        send the live view to your default browser
-  ide [editor]   send the live view to your IDE (default editor: code)
-  push           send the latest captured response to the live view now
-  status         show configuration and server state
-  port <number>  change the viewer server port (default 7878)`;
+const HELP = `usage: /live-preview:live [subcommand]
+  (none) or push        push the latest response to the configured viewer now
+  auto on               automatically mirror every completed response
+  auto off              stop automatic mirroring and the viewer server
+  target browser        use the browser viewer
+  target ide [editor]   use an IDE viewer (default editor: code)
+  status                show configuration and server state
+  port <number>         change the viewer server port (default 7878)`;
 
 function fmtTime(iso) {
   try {
@@ -54,7 +55,7 @@ async function cmdStatus() {
   const lines = [
     'live-preview status',
     `  auto:         ${cfg.auto ? 'on' : 'off'}`,
-    `  destination:  ${destinationLabel(cfg)}`,
+    `  target:       ${destinationLabel(cfg)}`,
     `  editor:       ${cfg.editor}`,
     `  server:       ${
       health && !health.foreign
@@ -77,48 +78,55 @@ async function cmdStatus() {
 }
 
 async function main() {
-  const cmd = (process.argv[2] || 'status').toLowerCase();
+  const cmd = (process.argv[2] || 'push').toLowerCase();
   const arg = process.argv[3];
   const cfg = lib.loadConfig();
 
   switch (cmd) {
-    case 'on': {
-      cfg.auto = true;
-      lib.saveConfig(cfg);
-      publishOrPlaceholder();
-      const where = await openDestination(cfg);
-      return `auto mirroring: on → ${destinationLabel(cfg)}\n${where}`;
-    }
-
-    case 'off': {
-      cfg.auto = false;
-      lib.saveConfig(cfg);
-      const stopped = await lib.shutdownServer(cfg.port);
-      return `auto mirroring: off${stopped ? ' (viewer server stopped)' : ''}`;
-    }
-
-    case 'browser': {
-      cfg.destination = 'browser';
-      lib.saveConfig(cfg);
-      publishOrPlaceholder();
-      const where = await openDestination(cfg);
-      return `destination: browser\n${where}\nauto mirroring is ${cfg.auto ? 'on' : 'off — turn it on with /live-preview:live on'}`;
-    }
-
-    case 'ide': {
-      if (arg) {
-        if (!lib.EDITOR_NAME_RE.test(arg)) {
-          return `error: "${arg}" is not a valid editor command name (letters, digits, ".", "_", "-" only)`;
-        }
-        cfg.editor = arg;
+    case 'auto': {
+      const mode = (arg || '').toLowerCase();
+      if (mode === 'on') {
+        cfg.auto = true;
+        lib.saveConfig(cfg);
+        publishOrPlaceholder();
+        const where = await openDestination(cfg);
+        return `auto mirroring: on → ${destinationLabel(cfg)}\n${where}`;
       }
-      cfg.destination = 'ide';
-      lib.saveConfig(cfg);
-      publishOrPlaceholder();
-      // Browser viewer is no longer the destination; shut its server down quietly.
-      await lib.shutdownServer(cfg.port);
-      const where = await openDestination(cfg);
-      return `destination: ide (${cfg.editor})\n${where}\nTip: press Ctrl+Shift+V (Cmd+Shift+V on Mac) in VS Code for the rendered markdown preview.\nauto mirroring is ${cfg.auto ? 'on' : 'off — turn it on with /live-preview:live on'}`;
+      if (mode === 'off') {
+        cfg.auto = false;
+        lib.saveConfig(cfg);
+        const stopped = await lib.shutdownServer(cfg.port);
+        return `auto mirroring: off${stopped ? ' (viewer server stopped)' : ''}`;
+      }
+      return `auto mirroring is ${cfg.auto ? 'on' : 'off'} — usage: /live-preview:live auto on|off`;
+    }
+
+    case 'target': {
+      const dest = (arg || '').toLowerCase();
+      if (dest === 'browser') {
+        cfg.destination = 'browser';
+        lib.saveConfig(cfg);
+        publishOrPlaceholder();
+        const where = await openDestination(cfg);
+        return `target: browser\n${where}\nauto mirroring is ${cfg.auto ? 'on' : 'off — turn it on with /live-preview:live auto on'}`;
+      }
+      if (dest === 'ide') {
+        const editor = process.argv[4];
+        if (editor) {
+          if (!lib.EDITOR_NAME_RE.test(editor)) {
+            return `error: "${editor}" is not a valid editor command name (letters, digits, ".", "_", "-" only)`;
+          }
+          cfg.editor = editor;
+        }
+        cfg.destination = 'ide';
+        lib.saveConfig(cfg);
+        publishOrPlaceholder();
+        // Browser viewer is no longer the target; shut its server down quietly.
+        await lib.shutdownServer(cfg.port);
+        const where = await openDestination(cfg);
+        return `target: ide (${cfg.editor})\n${where}\nTip: press Ctrl+Shift+V (Cmd+Shift+V on Mac) in VS Code for the rendered markdown preview.\nauto mirroring is ${cfg.auto ? 'on' : 'off — turn it on with /live-preview:live auto on'}`;
+      }
+      return `target is ${destinationLabel(cfg)} — usage: /live-preview:live target browser|ide [editor]`;
     }
 
     case 'push': {
