@@ -4,14 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>live-preview</title>
+<!-- Favicon: the Markdown mark (public domain) as an inline SVG — no external fetches. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 208 128'%3E%3Crect x='8' y='8' width='192' height='112' rx='16' fill='none' stroke='%234493f8' stroke-width='14'/%3E%3Cpath fill='%234493f8' d='M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zm125 0l-30-33h20V30h20v35h20z'/%3E%3C/svg%3E">
+<script>
+  // Apply a saved theme choice before first paint so the page doesn't flash.
+  try {
+    var saved = localStorage.getItem('live-preview-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved);
+  } catch (e) {}
+</script>
 <style>
   :root {
     --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --border: #d1d9e0;
     --code-bg: #f6f8fa; --accent: #0969da; --header-bg: rgba(255,255,255,.92);
     --ok: #1a7f37; --bad: #cf222e;
   }
+  /* Dark palette: applied when explicitly chosen via the toggle… */
+  :root[data-theme="dark"] {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d;
+    --code-bg: #161b22; --accent: #4493f8; --header-bg: rgba(13,17,23,.92);
+    --ok: #3fb950; --bad: #f85149;
+  }
+  /* …or in auto mode when the OS is dark (unless light is pinned). */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --border: #30363d;
       --code-bg: #161b22; --accent: #4493f8; --header-bg: rgba(13,17,23,.92);
       --ok: #3fb950; --bad: #f85149;
@@ -32,6 +48,12 @@
   #dot.ok { background: var(--ok); }
   header .name { font-weight: 600; color: var(--fg); }
   header .meta { margin-left: auto; text-align: right; }
+  #theme {
+    flex: none; cursor: pointer; background: none; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px;
+    font: inherit; font-size: .8rem; padding: .1rem .65rem;
+  }
+  #theme:hover { color: var(--fg); border-color: var(--muted); }
   main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
 
   main h1, main h2, main h3 { line-height: 1.3; margin: 1.4em 0 .5em; }
@@ -67,6 +89,7 @@
   <span id="dot" title="connection status"></span>
   <span class="name">live-preview</span>
   <span class="meta" id="meta">connecting…</span>
+  <button id="theme" title="Theme — follows your system by default; click to cycle">◐ auto</button>
 </header>
 <main id="content"><p id="empty">Loading…</p></main>
 <script src="/vendor/marked.js"></script>
@@ -78,6 +101,28 @@
   var dotEl = document.getElementById('dot');
   var lastVersion = null;
   var lastMarkdown = null;
+
+  // Theme toggle: 'auto' follows the OS, 'light'/'dark' pin it. Persisted per browser.
+  var THEME_MODES = ['auto', 'light', 'dark'];
+  var THEME_LABELS = { auto: '◐ auto', light: '☀ light', dark: '☾ dark' };
+  var themeBtn = document.getElementById('theme');
+  var themeMode = 'auto';
+  try {
+    if (THEME_MODES.indexOf(localStorage.getItem('live-preview-theme')) > 0) {
+      themeMode = localStorage.getItem('live-preview-theme');
+    }
+  } catch (e) {}
+  function applyTheme() {
+    if (themeMode === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', themeMode);
+    themeBtn.textContent = THEME_LABELS[themeMode];
+  }
+  themeBtn.addEventListener('click', function () {
+    themeMode = THEME_MODES[(THEME_MODES.indexOf(themeMode) + 1) % THEME_MODES.length];
+    try { localStorage.setItem('live-preview-theme', themeMode); } catch (e) {}
+    applyTheme();
+  });
+  applyTheme();
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
