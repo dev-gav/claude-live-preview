@@ -7,7 +7,7 @@ Every time Claude finishes a response (with auto mode on), the final assistant m
 ## Requirements
 
 - Claude Code (recent version with plugin support)
-- Node.js 18+ on your `PATH` (used by the plugin's hook and viewer server)
+- Node.js 16+ on your `PATH` (used by the plugin's hook and viewer server)
 - For IDE mode: your editor's CLI on `PATH` (e.g. VS Code's `code` — install via *Shell Command: Install 'code' command in PATH* from the command palette)
 
 ## Install

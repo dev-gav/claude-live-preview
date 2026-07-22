@@ -15,5 +15,5 @@ The live-preview command has already been executed; its output is shown under "R
 
 - Relay the result to the user in one or two short sentences. Keep URLs and file paths intact.
 - If the result reports an error, briefly explain the likely cause and how to fix it.
-- If the result looks like a shell failure (for example, `node` not being found) instead of live-preview output, tell the user that live-preview requires Node.js 18 or later on their PATH.
+- If the result looks like a shell failure (for example, `node` not being found) instead of live-preview output, tell the user that live-preview requires Node.js 16 or later on their PATH.
 - Only if the command did not run at all, run it yourself with: `node "${CLAUDE_SKILL_DIR}/scripts/live.js" $ARGUMENTS`

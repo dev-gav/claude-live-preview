@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const http = require('http');
 const { spawn } = require('child_process');
 
 const STATE_DIR = path.join(
@@ -232,10 +233,35 @@ function viewerUrl(port) {
   return `http://127.0.0.1:${port}/`;
 }
 
-async function fetchJson(url, options = {}, timeoutMs = 1000) {
-  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+// Minimal JSON client for the plugin's own loopback server. Built on the core
+// `http` module (works on Node 16+) rather than global fetch/AbortSignal.timeout,
+// so the plugin doesn't require Node 18. Only ever called against 127.0.0.1 with
+// a GET or a body-less POST. Error semantics match what serverHealth() expects:
+// a timeout throws with name "TimeoutError"; a non-2xx throws "HTTP <status>".
+function fetchJson(url, options = {}, timeoutMs = 1000) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(url, { method: options.method || 'GET' }, (res) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => (data += c));
+      res.on('end', () => {
+        const status = res.statusCode || 0;
+        if (status < 200 || status >= 300) return reject(new Error(`HTTP ${status}`));
+        try {
+          resolve(JSON.parse(data));
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+    req.setTimeout(timeoutMs, () => {
+      const err = new Error(`request timed out after ${timeoutMs}ms`);
+      err.name = 'TimeoutError';
+      req.destroy(err); // emits 'error' with this err → rejects below
+    });
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 // null = nothing listening; {foreign:true} = some other program owns the port.
