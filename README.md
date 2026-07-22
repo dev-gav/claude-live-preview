@@ -12,18 +12,18 @@ Every time Claude finishes a response (with auto mode on), the final assistant m
 
 ## Install
 
-From GitHub (replace `YOUR-GITHUB-USERNAME` once this repo is pushed):
+From GitHub:
 
 ```
-/plugin marketplace add YOUR-GITHUB-USERNAME/claude-live-preview
-/plugin install live-preview@gavbarb1-plugins
+/plugin marketplace add dev-gav/claude-live-preview
+/plugin install live-preview@dev-gav-plugins
 ```
 
 Or try it locally from a clone:
 
 ```
 /plugin marketplace add C:\path\to\claude-live-preview
-/plugin install live-preview@gavbarb1-plugins
+/plugin install live-preview@dev-gav-plugins
 ```
 
 Then restart Claude Code or run `/reload-plugins`.
